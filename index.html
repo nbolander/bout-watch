@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bout Watch</title>
+<meta name="theme-color" content="#b3122e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bout Watch">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: courtside utility: terse words, loud numbers
+   IDEA: the scorer's-table bout board, one tile per round being called
+   PICTURE: the big "called through" numbers and each wrestler's countdown
+   COLOUR+TYPE: mat-red band, white tiles, blue for my wrestlers; Barlow Condensed numerals
+   LAYOUT: one phone column: header, my wrestlers, rounds, mats */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f3f3f1,#0e0f11);--card:light-dark(#fff,#1a1c20);--ink:light-dark(#121418,#f1f2f4);
+ --mut:light-dark(#5d6470,#9ba2ad);--line:light-dark(#e1e2e5,#2b2e34);
+ --red:#b3122e;--redInk:light-dark(#b3122e,#ff6577);
+ --blue:light-dark(#1d4ed8,#86a8ff);--blueBg:light-dark(#eaf0ff,#17213a);
+ --go:light-dark(#0b7a3b,#4fdc85);--goBg:light-dark(#e3f6ea,#123222);
+ --warn:light-dark(#a24a00,#ffbe55);--warnBg:light-dark(#fff1e0,#33240f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+.num,.cond{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:600px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
+header{background:var(--red);color:#fff;padding-top:max(14px,env(safe-area-inset-top))}
+header .wrap{padding-bottom:16px}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.brand{font:600 15px Barlow,system-ui,sans-serif;opacity:.9}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 12px;border-radius:99px;border:0;background:rgba(0,0,0,.22);color:#fff;font-size:14px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#58e08f;flex:none}
+.chip.stale{background:#fff;color:#8a0e22;font-weight:600}.chip.stale .dot{background:#d0102d}
+.chip.busy .dot{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.chip.busy .dot{animation:none}}
+h1{font:700 clamp(28px,8vw,40px)/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:10px 0 4px;text-wrap:balance}
+.sub{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px;opacity:.92}
+.link{background:none;border:0;padding:8px 0;color:inherit;text-decoration:underline;text-underline-offset:3px;min-height:36px}
+main .wrap{padding-bottom:max(28px,env(safe-area-inset-bottom))}
+section{margin-top:22px}
+h2{font:600 13px/1 Barlow,sans-serif;color:var(--mut);margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.banner{padding:12px 14px;border-radius:12px;margin-top:14px;font-size:15px}
+.banner.bad{background:var(--warnBg);color:var(--warn);border:1px solid currentColor}
+.banner.info{background:var(--card);border:1px solid var(--line);color:var(--mut)}
+/* my wrestlers */
+.ws{display:grid;gap:10px}
+.w{padding:12px 14px;border-left:6px solid var(--blue);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+.w.now{border-left-color:var(--go);background:var(--goBg)}
+.w.soon{border-left-color:var(--warn)}
+.w.done,.w.idle{border-left-color:var(--line)}
+.nm{font-weight:600;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bn{color:var(--mut);font-size:15px;margin-left:6px;white-space:nowrap}
+.big{grid-row:span 2;text-align:right;line-height:.9}
+.big .num{font-size:52px;color:var(--blue);display:block}
+.w.now .big .num{color:var(--go)}.w.soon .big .num{color:var(--warn)}.w.done .big .num,.w.idle .big .num{color:var(--mut);font-size:34px}
+.unit{font-size:13px;color:var(--mut);white-space:nowrap}
+.wline{margin:0;font-size:14px;color:var(--mut)}
+.wline b{color:var(--ink);font-weight:600}
+.row2{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px}
+.sugg{font-size:14px;background:var(--blueBg);color:var(--ink);border-radius:10px;padding:8px 10px;flex:1 1 100%}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:light-dark(#fff,#0b1020);font-weight:600}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.btn.del{color:var(--redInk)}
+form.f{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:8px;margin-top:10px}
+form.f.edit{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+form.f.edit .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+input,select{min-height:44px;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);width:100%}
+label.l{display:grid;gap:3px;font-size:13px;color:var(--mut)}
+/* rounds */
+.rounds{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.r{padding:12px 14px 13px}
+.rn{font-weight:600;font-size:15px;line-height:1.2}
+.rd{font-size:13px;color:var(--mut)}
+.r .num{font-size:60px;line-height:.95;color:var(--redInk);display:block;margin:6px 0 4px}
+.r .cap{font-size:12px;color:var(--mut);display:block;margin-top:-2px}
+.rs{font-size:14px;margin-top:6px}
+.rs span{white-space:nowrap}
+.past{margin-top:10px;font-size:14px;color:var(--mut)}
+.past summary{min-height:40px;display:flex;align-items:center;cursor:pointer}
+.past li{margin:3px 0}
+/* mats */
+.mats{display:grid;gap:8px}
+.m{padding:10px 12px;display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:2px 10px}
+.mname{font-weight:700;font-family:"Barlow Condensed",sans-serif;font-size:19px;grid-row:span 3;line-height:1.1}
+.mb{font-size:15px}.mb .num{font-size:20px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:99px;margin-left:6px;vertical-align:2px;background:var(--line);color:var(--ink)}
+.pill.live{background:var(--go);color:#fff}.pill.ondeck{background:var(--warn);color:#fff}
+.mp{font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.mn{font-size:13px;color:var(--mut)}
+details.matsbox>summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center}
+details.matsbox>summary::-webkit-details-marker{display:none}
+details.matsbox>summary h2{margin:0;width:100%}
+.setup{padding:16px;margin-top:18px}
+.setup p{margin:0 0 10px;color:var(--mut);font-size:15px}
+.setup form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+footer{margin-top:28px;font-size:13px;color:var(--mut)}
+footer p{margin:4px 0}
+@media (max-width:380px){form.f{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form.f>button{grid-column:1/-1}.big .num{font-size:44px}.r .num{font-size:52px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><span class="brand">Bout Watch</span><button class="chip" id="chip" type="button" aria-live="polite"><span class="dot"></span><span id="chipText">Not connected</span></button></div>
+  <h1 id="title">Which tournament?</h1>
+  <div class="sub" id="sub"></div>
+</div></header>
+<main><div class="wrap">
+  <div id="setup"></div>
+  <div id="alerts"></div>
+  <section id="mine" hidden>
+    <h2><span>My wrestlers</span></h2>
+    <div class="ws" id="ws"></div>
+    <form class="f" id="addForm" autocomplete="off">
+      <input id="addName" placeholder="Name (e.g. Mya)" aria-label="Wrestler name" maxlength="40">
+      <input id="addBout" placeholder="Bout #" aria-label="Bout number" inputmode="numeric" pattern="[0-9]*" maxlength="6">
+      <button class="btn pri" type="submit">Add</button>
+    </form>
+  </section>
+  <section id="roundsSec" hidden>
+    <h2><span>Called through, by round</span><span id="paceTxt"></span></h2>
+    <div class="rounds" id="rounds"></div>
+    <div id="past"></div>
+  </section>
+  <section id="matsSec" hidden>
+    <details class="matsbox" id="matsBox"><summary><h2><span id="matsHead">Mats</span><span>Show</span></h2></summary>
+    <div class="mats" id="mats"></div></details>
+  </section>
+  <footer>
+    <p>Reads FloWrestling's public MatCenter feed every 30 seconds while this page is open. Unofficial; bout counts are estimates.</p>
+    <p>Your wrestlers are saved only on this phone.</p>
+  </footer>
+</div></main>
+<script>
+{
+const API = id => `https://www.flowrestling.org/api/flowrestling/event-hub/${encodeURIComponent(id)}/mat-center/areas`;
+const POLL = 30000, STALE = 75000, GAP = 60, RUN_GAP = 180000;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid = () => Math.random().toString(36).slice(2, 10);
+const LS = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').trim();
+
+let eventId = null, ev = null, mats = [], lastOk = 0, lastErr = '', busy = false, timer = null, editing = null, changing = false, wake = null;
+
+function idFrom(s){
+  s = String(s || '').trim();
+  const m = s.match(/flowrestling\.org\/(?:nextgen\/)?events\/([A-Za-z0-9]+)/i);
+  if (m) return m[1];
+  return /^[A-Za-z0-9]{10,24}$/.test(s) ? s : null;
+}
+function save(){ if (eventId && ev) LS.set('bw.ev.' + eventId, ev); }
+
+function loadEvent(id){
+  eventId = id; changing = false; LS.set('bw.event', id);
+  try { history.replaceState(null, '', location.pathname + '?event=' + encodeURIComponent(id)); } catch(e){}
+  ev = LS.get('bw.ev.' + id, null);
+  if (!ev){
+    const names = LS.get('bw.names', []);
+    ev = { name: '', groups: [], wrestlers: names.map(n => ({ id: rid(), name: n, bout: null, gid: null })), lastIds: null, lastPollAt: 0, run: null, lastPace: null };
+  }
+  mats = []; lastOk = 0; lastErr = '';
+  save(); render();
+  if (!ev.name) fetchName(id).then(n => { if (n && eventId === id){ ev.name = n; save(); render(); } });
+  poll();
+}
+
+async function fetchName(id){
+  try {
+    const r = await fetch(`https://www.flowrestling.org/events/${encodeURIComponent(id)}/information`);
+    if (!r.ok || !r.body) return null;
+    const rd = r.body.getReader(), dec = new TextDecoder(); let s = '';
+    while (s.length < 600000){
+      const { value, done } = await rd.read(); if (done) break;
+      s += dec.decode(value, { stream: true });
+      const m = s.match(/<title[^>]*>([^<]*)<\/title>/i);
+      if (m){
+        rd.cancel().catch(() => {});
+        const t = new DOMParser().parseFromString(m[1], 'text/html').documentElement.textContent || '';
+        return t.replace(/\s+-\s+Information\s+-\s+FloWrestling\s*$/i, '').replace(/\s+-\s+FloWrestling\s*$/i, '').trim() || null;
+      }
+    }
+    rd.cancel().catch(() => {});
+  } catch(e){}
+  return null;
+}
+
+const person = p => p ? { first: p.firstName || '', last: p.lastName || '', team: (p.eventTeam || p.team || {}).abbreviation || (p.eventTeam || p.team || {}).name || '', bye: !!p.isBye } : null;
+function boutOf(b){
+  const d = b.detail || {};
+  const raw = d.boutNumber ?? d.boutLabel; const s = raw == null ? '' : String(raw).trim();
+  const round = String(d.roundName || '').trim() || 'Round', div = String(d.divisionName || '').trim(), gender = String(d.gender || '').trim();
+  return { id: b.ofpId || rid(), n: /^\d{1,6}$/.test(s) ? parseInt(s, 10) : null, label: s,
+    status: String(b.activityStatus || '').toLowerCase(), round, div, gender, key: round + '|' + div + '|' + gender,
+    wt: String(d.weightClassName || '').trim(), top: person(d.topEventParticipant), bot: person(d.bottomEventParticipant) };
+}
+
+function ingest(j){
+  const now = Date.now();
+  mats = (Array.isArray(j.mats) ? j.mats : []).map((m, i) => ({
+    id: m.areaId || 'm' + i, name: String(m.matName || '').trim() || 'Mat ' + (i + 1),
+    bouts: (m.bouts || []).slice().sort((a, b) => (+a.order || 0) - (+b.order || 0)).map(boutOf)
+  }));
+  for (const m of mats) for (const b of m.bouts){
+    if (b.n == null) continue;
+    let g = ev.groups.find(g => g.key === b.key && b.n >= g.lo - GAP && b.n <= g.hi + GAP);
+    if (!g){ g = { id: rid(), key: b.key, round: b.round, div: b.div, gender: b.gender, lo: b.n, hi: b.n }; ev.groups.push(g); }
+    if (b.n < g.lo) g.lo = b.n; if (b.n > g.hi) g.hi = b.n; g.seen = now;
+  }
+  if (ev.groups.length > 150){ ev.groups.sort((a, b) => (b.seen || 0) - (a.seen || 0)); ev.groups.length = 150; }
+  const ids = mats.flatMap(m => m.bouts.map(b => b.id));
+  if (ev.lastIds && now - ev.lastPollAt < RUN_GAP && ev.run){
+    const cur = new Set(ids);
+    const gone = Math.min(ev.lastIds.filter(x => !cur.has(x)).length, Math.max(1, mats.length));
+    for (let i = 0; i < gone; i++) ev.run.t.push(now);
+  } else ev.run = { start: now, t: [] };
+  ev.run.t = ev.run.t.filter(t => now - t < 30 * 60000);
+  ev.lastIds = ids; ev.lastPollAt = now;
+  const p = paceAt(now); if (p) ev.lastPace = { v: p, t: now };
+  save();
+}
+function paceAt(now){
+  const r = ev && ev.run; if (!r) return null;
+  const mins = Math.min(30, (now - r.start) / 60000);
+  return mins >= 4 && r.t.length >= 2 ? r.t.length / mins : null;
+}
+function pace(){ const now = Date.now(); return paceAt(now) || (ev.lastPace && now - ev.lastPace.t < 30 * 60000 ? ev.lastPace.v : null); }
+const activeMats = () => mats.filter(m => m.bouts.length).length;
+
+async function poll(){
+  clearTimeout(timer);
+  if (!eventId || document.hidden) return;
+  const id = eventId; busy = true; renderChip();
+  try {
+    const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(API(id), { cache: 'no-store', signal: ctl.signal });
+    clearTimeout(to);
+    if (!r.ok) throw new Error('Flo answered ' + r.status);
+    const j = await r.json();
+    if (id === eventId){ ingest(j); lastOk = Date.now(); lastErr = ''; }
+  } catch(e){ lastErr = e.name === 'AbortError' ? 'Flo took too long to answer' : 'Could not reach Flo (' + (e.message || 'network') + ')'; }
+  busy = false;
+  if (id === eventId){ render(); timer = setTimeout(poll, POLL); }
+}
+
+/* ---------- lookups ---------- */
+function groupOf(b){ return ev.groups.find(g => g.key === b.key && b.n >= g.lo && b.n <= g.hi); }
+function findInQueue(n){ for (const m of mats){ const i = m.bouts.findIndex(b => b.n === n); if (i >= 0) return { m, i, b: m.bouts[i] }; } return null; }
+function nameMatch(q, p){
+  const toks = norm(q).split(/\s+/).filter(Boolean); if (!toks.length || !p) return false;
+  const full = norm(p.first + ' ' + p.last).split(/\s+/);
+  return toks.every(t => full.some(f => f.startsWith(t)));
+}
+function findByName(name){
+  const out = [];
+  for (const m of mats) m.bouts.forEach((b, i) => { for (const p of [b.top, b.bot]) if (nameMatch(name, p)) out.push({ m, i, b, p }); });
+  return out;
+}
+function inferGroup(n){
+  const inside = ev.groups.filter(g => n >= g.lo && n <= g.hi).sort((a, b) => (b.seen || 0) - (a.seen || 0));
+  if (inside.length) return { g: inside[0], done: true };
+  const below = ev.groups.filter(g => g.hi < n).sort((a, b) => b.hi - a.hi);
+  return below.length ? { g: below[0], done: false } : null;
+}
+function gLabel(g, withRange){
+  const gs = ev.groups;
+  const many = f => new Set(gs.map(x => x[f]).filter(Boolean)).size > 1;
+  let s = g.round;
+  if (g.div && many('div')) s += ' · ' + g.div; else if (g.gender && many('gender')) s += ' · ' + (g.gender === 'women' ? 'Girls/Women' : g.gender === 'men' ? 'Boys/Men' : g.gender);
+  if (withRange && gs.filter(x => x.key === g.key).length > 1) s += ` (#${g.lo}–${g.hi})`;
+  return s;
+}
+const fmtMin = m => m < 1 ? 'under a minute' : m < 90 ? `≈ ${Math.round(m)} min` : `≈ ${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
+const vs = b => [b.top, b.bot].filter(Boolean).map(p => p.bye ? 'Bye' : `${p.first} ${p.last}`.trim() + (p.team ? ` (${p.team})` : '')).join(' v ');
+
+function queued(q){
+  const { m, i, b } = q, pc = pace(), am = activeMats();
+  if (b.status === 'live') return { tone: 'now', big: 'Now', unit: '', line: `<b>Wrestling now on ${esc(m.name)}</b>` };
+  if (i === 0 || b.status === 'on-deck' || b.status === 'ondeck') return { tone: 'now', big: i === 0 ? 'Next' : i, unit: i === 0 ? '' : (i === 1 ? 'bout ahead' : 'bouts ahead'), line: `<b>${i === 0 ? 'Up next' : 'On deck'} on ${esc(m.name)}</b>` };
+  const eta = pc && am ? i * am / pc : null;
+  return { tone: i <= 2 ? 'soon' : 'called', big: i, unit: i === 1 ? 'bout ahead' : 'bouts ahead',
+    line: `<b>Called to ${esc(m.name)}</b>` + (eta != null ? ` · ${fmtMin(eta)}` : '') };
+}
+const soonest = list => list.slice().sort((a, b) => (b.b.status === 'live') - (a.b.status === 'live') || a.i - b.i)[0];
+function status(w){
+  const named = w.name ? findByName(w.name) : [];
+  const people = new Set(named.map(x => norm(x.p.first + ' ' + x.p.last + ' ' + x.p.team)));
+  const one = people.size === 1 ? soonest(named) : null;
+  let n = w.bout, auto = false;
+  if (n == null && one){
+    if (one.b.n == null) return queued(one);
+    n = one.b.n; auto = true;
+  }
+  if (n == null) return { tone: 'idle', big: '–', unit: '', line: people.size > 1 ? `${people.size} wrestlers on the mats match “${esc(w.name)}”. Add a bout # or last name.` : 'Add a bout number, or a full name to find them on the mats.' };
+  const q = findInQueue(n);
+  const later = one ? soonest(named.filter(x => x.b.n != null && x.b.n !== n)) : null;
+  const sugg = !q && later ? [later] : [];
+  if (q) return { ...queued(q), n, auto, sugg };
+  const pick = w.gid && ev.groups.find(g => g.id === w.gid) ? { g: ev.groups.find(g => g.id === w.gid) } : inferGroup(n);
+  if (!pick) return { tone: 'idle', big: '–', unit: '', n, auto, sugg, line: 'No round has been called yet.' };
+  const g = pick.g, done = n <= g.hi;
+  if (done) return { tone: 'done', big: 'Off', unit: 'not on a mat', n, auto, sugg, g, line: `#${n} is inside the called range of ${esc(gLabel(g, true))} but isn't on a mat now. Finished, or moved.` };
+  const ahead = n - g.hi, pc = pace();
+  return { tone: ahead <= 10 ? 'soon' : 'wait', big: ahead, unit: 'to go', n, auto, sugg, g,
+    line: `until called · <b>${esc(gLabel(g, true))}</b> called through #${g.hi}` + (pc ? ` · ${fmtMin(ahead / pc)}` : '') };
+}
+
+/* ---------- render ---------- */
+function renderChip(){
+  const chip = $('#chip'), t = $('#chipText');
+  if (!eventId){ chip.className = 'chip'; t.textContent = 'Not connected'; return; }
+  const age = lastOk ? Math.round((Date.now() - lastOk) / 1000) : null;
+  const stale = !lastOk ? !!lastErr : Date.now() - lastOk > STALE;
+  chip.className = 'chip' + (stale ? ' stale' : '') + (busy ? ' busy' : '');
+  t.textContent = busy && !lastOk ? 'Loading…' : !lastOk ? 'No data yet · tap to retry'
+    : (stale ? 'Stale · ' : 'Live · ') + (age < 60 ? age + 's ago' : Math.floor(age / 60) + 'm ago');
+}
+function render(){
+  renderChip();
+  const has = !!eventId && !changing;
+  $('#title').textContent = !eventId ? 'Which tournament?' : (ev.name || 'Event ' + eventId);
+  $('#sub').innerHTML = eventId ? `<span>${activeMats()} mats running</span><button class="link" type="button" data-act="change">Change event</button><button class="link" type="button" data-act="wake">${wake ? 'Screen stays on ✓' : 'Keep screen on'}</button>` : '';
+  $('#setup').innerHTML = has ? '' : `<div class="card setup"><p>Open the tournament on flowrestling.org, copy the page link, and paste it here.</p>
+    <form id="evForm"><input id="evIn" placeholder="https://www.flowrestling.org/events/…" aria-label="Flo event link" autocomplete="off"><button class="btn pri" type="submit">Watch</button></form>
+    ${changing ? '<p style="margin:10px 0 0"><button class="link" type="button" data-act="cancelChange">Cancel</button></p>' : ''}<p id="evErr" style="margin:8px 0 0;color:var(--redInk)"></p></div>`;
+  $('#mine').hidden = $('#roundsSec').hidden = $('#matsSec').hidden = !has;
+  if (!has) { $('#alerts').innerHTML = ''; return; }
+  const stale = lastOk && Date.now() - lastOk > STALE;
+  let al = '';
+  if (lastErr && (!lastOk || stale)) al += `<div class="banner bad"><b>Not updating.</b> ${esc(lastErr)}${lastOk ? `. Numbers below are from ${Math.round((Date.now() - lastOk) / 60000)} min ago.` : '.'}</div>`;
+  else if (stale) al += `<div class="banner bad"><b>Not updating.</b> Last good data ${Math.round((Date.now() - lastOk) / 60000)} min ago.</div>`;
+  if (lastOk && !mats.some(m => m.bouts.length)) al += `<div class="banner info">No bouts are on the mats right now. The event may be between sessions or not started.</div>`;
+  else if (lastOk && mats.some(m => m.bouts.length) && !mats.some(m => m.bouts.some(b => b.n != null))) al += `<div class="banner info">This event isn't publishing bout numbers. Track wrestlers by full name instead.</div>`;
+  $('#alerts').innerHTML = al;
+  renderWrestlers(); renderRounds(); renderMats();
+}
+function renderWrestlers(){
+  $('#ws').innerHTML = ev.wrestlers.map(w => {
+    if (editing === w.id){
+      const opts = ev.groups.slice().sort((a, b) => a.lo - b.lo).map(g => `<option value="${esc(g.id)}"${w.gid === g.id ? ' selected' : ''}>${esc(gLabel(g, true))} · thru #${g.hi}</option>`).join('');
+      return `<article class="card w idle"><form class="f edit" data-edit="${esc(w.id)}" autocomplete="off">
+        <label class="l">Name<input name="name" value="${esc(w.name)}" maxlength="40"></label>
+        <label class="l">Bout #<input name="bout" value="${w.bout ?? ''}" inputmode="numeric" pattern="[0-9]*" maxlength="6"></label>
+        <label class="l" style="grid-column:1/-1">Round this bout belongs to<select name="gid"><option value="">Work it out for me</option>${opts}</select></label>
+        <div class="acts"><button class="btn pri" type="submit">Save</button><button class="btn" type="button" data-act="cancelEdit">Cancel</button><button class="btn del" type="button" data-del="${esc(w.id)}">Remove</button></div></form></article>`;
+    }
+    const s = status(w);
+    const sugg = (s.sugg || []).slice(0, 2).map(x => `<div class="sugg">${esc(x.p.first + ' ' + x.p.last)}${x.p.team ? ' (' + esc(x.p.team) + ')' : ''} is in <b>#${x.b.n}</b> on ${esc(x.m.name)}. <button class="btn sm" type="button" data-track="${esc(w.id)}:${x.b.n}">Track #${x.b.n}</button></div>`).join('');
+    return `<article class="card w ${s.tone}">
+      <div><span class="nm">${esc(w.name || 'Wrestler')}</span>${s.n != null ? `<span class="bn">#${s.n}${s.auto ? ' (found)' : ''}</span>` : ''}</div>
+      <div class="big"><span class="num">${esc(s.big)}</span><span class="unit">${esc(s.unit)}</span></div>
+      <p class="wline">${s.line}</p>
+      <div class="row2">${sugg}<button class="btn sm" type="button" data-edit-open="${esc(w.id)}">Edit</button></div></article>`;
+  }).join('') || `<p class="wline">Add each wrestler's next bout number. A full name also finds them once their bout is on a mat.</p>`;
+}
+function renderRounds(){
+  const st = new Map(ev.groups.map(g => [g.id, { g, q: [], live: 0 }]));
+  for (const m of mats) for (const b of m.bouts){ if (b.n == null) continue; const g = groupOf(b); if (!g) continue; const s = st.get(g.id); s.q.push(b.n); if (b.status === 'live') s.live++; }
+  const all = [...st.values()];
+  const act = all.filter(s => s.q.length).sort((a, b) => a.g.lo - b.g.lo);
+  const past = all.filter(s => !s.q.length && s.g.seen).sort((a, b) => b.g.seen - a.g.seen).slice(0, 12);
+  const pc = pace(), am = activeMats();
+  $('#paceTxt').textContent = pc ? `${(pc * 60 / Math.max(1, am)).toFixed(1)} bouts/hr per mat` : (lastOk ? 'measuring pace…' : '');
+  $('#rounds').innerHTML = act.map(s => `<div class="card r"><div class="rn">${esc(gLabel(s.g, true))}</div>
+      <span class="num">${s.g.hi}</span><span class="cap">called through</span>
+      <div class="rs"><span>Up now #${Math.min(...s.q)}</span> · <span>${s.q.length} on mats</span>${s.live ? ` · <span>${s.live} live</span>` : ''}</div></div>`).join('')
+    || `<p class="wline">${lastOk ? 'No numbered bouts on the mats right now.' : 'Waiting for the first update…'}</p>`;
+  $('#past').innerHTML = past.length ? `<details class="past"><summary>Earlier rounds (${past.length})</summary><ul>${past.map(s => `<li>${esc(gLabel(s.g, true))}: called through #${s.g.hi}</li>`).join('')}</ul></details>` : '';
+}
+function renderMats(){
+  const list = mats.filter(m => m.bouts.length);
+  $('#matsHead').textContent = `Mats (${list.length})`;
+  $('#mats').innerHTML = list.map(m => {
+    const b = m.bouts[0], nx = m.bouts.slice(1, 4).map(x => x.n != null ? '#' + x.n : x.wt).join(', ');
+    const pill = b.status === 'live' ? '<span class="pill live">Live</span>' : (b.status === 'on-deck' || b.status === 'ondeck') ? '<span class="pill ondeck">On deck</span>' : '<span class="pill">Up next</span>';
+    return `<div class="card m"><div class="mname">${esc(m.name)}</div>
+      <div class="mb">${b.n != null ? `<span class="num">#${b.n}</span> · ` : ''}${esc(b.wt)} · ${esc(b.round)}${pill}</div>
+      <div class="mp">${esc(vs(b))}</div>
+      <div class="mn">${nx ? 'Then ' + esc(nx) : 'Nothing else queued'}${m.bouts.length > 4 ? ` · ${m.bouts.length} queued` : ''}</div></div>`;
+  }).join('') || '<p class="wline">No mats have bouts right now.</p>';
+}
+
+/* ---------- events ---------- */
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === 'evForm'){
+    const id = idFrom($('#evIn').value);
+    if (!id){ $('#evErr').textContent = 'That doesn\'t look like a flowrestling.org event link.'; return; }
+    loadEvent(id); return;
+  }
+  if (f.id === 'addForm'){
+    const name = $('#addName').value.trim(), b = $('#addBout').value.replace(/\D+/g, '');
+    if (!name && !b) return;
+    ev.wrestlers.push({ id: rid(), name, bout: b ? parseInt(b, 10) : null, gid: null });
+    $('#addName').value = ''; $('#addBout').value = '';
+    rememberNames(); save(); render(); return;
+  }
+  if (f.dataset.edit){
+    const w = ev.wrestlers.find(x => x.id === f.dataset.edit); if (!w) return;
+    const fd = new FormData(f), b = String(fd.get('bout') || '').replace(/\D+/g, '');
+    w.name = String(fd.get('name') || '').trim(); w.bout = b ? parseInt(b, 10) : null; w.gid = fd.get('gid') || null;
+    editing = null; rememberNames(); save(); render();
+  }
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'chip'){ if (eventId) poll(); return; }
+  const a = t.dataset.act;
+  if (a === 'change'){ changing = true; render(); const i = $('#evIn'); if (i) i.focus(); return; }
+  if (a === 'cancelChange'){ changing = false; render(); return; }
+  if (a === 'cancelEdit'){ editing = null; render(); return; }
+  if (a === 'wake'){ toggleWake(); return; }
+  if (t.dataset.editOpen){ editing = t.dataset.editOpen; render(); return; }
+  if (t.dataset.del){ ev.wrestlers = ev.wrestlers.filter(w => w.id !== t.dataset.del); editing = null; rememberNames(); save(); render(); return; }
+  if (t.dataset.track){
+    const [wid, n] = t.dataset.track.split(':'); const w = ev.wrestlers.find(x => x.id === wid);
+    if (w){ w.bout = parseInt(n, 10); w.gid = null; save(); render(); }
+  }
+});
+$('#matsBox').addEventListener('toggle', () => { LS.set('bw.matsOpen', $('#matsBox').open); $('#matsBox').querySelector('summary span:last-child').textContent = $('#matsBox').open ? 'Hide' : 'Show'; });
+function rememberNames(){ LS.set('bw.names', ev.wrestlers.map(w => w.name).filter(Boolean).slice(0, 20)); }
+async function toggleWake(){
+  try {
+    if (wake){ await wake.release(); wake = null; }
+    else if ('wakeLock' in navigator){ wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; render(); }); }
+    else { alertMsg('This browser can\'t keep the screen on.'); }
+  } catch(e){ wake = null; alertMsg('The browser refused to keep the screen on.'); }
+  render();
+}
+function alertMsg(m){ $('#alerts').insertAdjacentHTML('afterbegin', `<div class="banner info">${esc(m)}</div>`); }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden){ clearTimeout(timer); return; }
+  if (eventId && !busy && Date.now() - lastOk > 10000) poll(); else if (eventId && !busy){ clearTimeout(timer); timer = setTimeout(poll, POLL); }
+  render();
+});
+window.addEventListener('online', () => { if (eventId && !busy) poll(); });
+setInterval(() => { if (!document.hidden) { renderChip(); if (lastOk && Date.now() - lastOk > STALE) render(); } }, 1000);
+
+if (LS.get('bw.matsOpen', false)){ $('#matsBox').open = true; }
+const qs = new URLSearchParams(location.search);
+const start = idFrom(qs.get('event') || '') || idFrom(location.hash.slice(1)) || LS.get('bw.event', null);
+if (start) loadEvent(start); else render();
+}
+</script>
+</body>
+</html>
