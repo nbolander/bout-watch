@@ -380,7 +380,7 @@ function renderRounds(){
   $('#rounds').innerHTML = act.map(s => `<div class="card r"><div class="rn">${esc(gLabel(s.g, true))}</div>
       <span class="num">${s.g.hi}</span><span class="cap">called through</span>
       <div class="rs"><span>Up now #${Math.min(...s.q)}</span> · <span>${s.q.length} on mats</span>${s.live ? ` · <span>${s.live} live</span>` : ''}</div></div>`).join('')
-    || `<p class="wline">${lastOk ? 'No numbered bouts on the mats right now.' : 'Waiting for the first update…'}</p>`;
+    || `<p class="wline" style="grid-column:1/-1">${lastOk ? 'No numbered bouts on the mats right now.' : 'Waiting for the first update…'}</p>`;
   $('#past').innerHTML = past.length ? `<details class="past"><summary>Earlier rounds (${past.length})</summary><ul>${past.map(s => `<li>${esc(gLabel(s.g, true))}: called through #${s.g.hi}</li>`).join('')}</ul></details>` : '';
 }
 function renderMats(){
