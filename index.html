@@ -317,8 +317,10 @@ function status(w){
   const g = pick.g, done = n <= g.hi;
   if (done) return { tone: 'done', big: 'Off', unit: 'not on a mat', n, auto, sugg, g, line: `#${n} is inside the called range of ${esc(gLabel(g, true))} but isn't on a mat now. Finished, or moved.` };
   const ahead = n - g.hi, pc = pace();
-  return { tone: ahead <= 10 ? 'soon' : 'wait', big: ahead, unit: 'to go', n, auto, sugg, g,
-    line: `until called · <b>${esc(gLabel(g, true))}</b> called through #${g.hi}` + (pc ? ` · ${fmtMin(ahead / pc)}` : '') };
+  const left = mats.reduce((s, m) => s + m.bouts.filter(b => b.n != null && groupOf(b) === g).length, 0);
+  return { tone: ahead + left <= 10 ? 'soon' : 'wait', big: ahead, unit: 'to go', n, auto, sugg, g,
+    line: `until called · <b>${esc(gLabel(g, true))}</b> called through #${g.hi}` + (left ? ` · ${left} of that round still on the mats` : '')
+      + (pc ? ` · ${fmtMin((ahead + left) / pc)} to wrestle (rough)` : '') };
 }
 
 /* ---------- render ---------- */
@@ -336,7 +338,7 @@ function render(){
   const has = !!eventId && !changing;
   $('#title').textContent = !eventId ? 'Which tournament?' : (ev.name || 'Event ' + eventId);
   $('#sub').innerHTML = eventId ? `<span>${activeMats()} mats running</span><button class="link" type="button" data-act="change">Change event</button><button class="link" type="button" data-act="wake">${wake ? 'Screen stays on ✓' : 'Keep screen on'}</button>` : '';
-  $('#setup').innerHTML = has ? '' : `<div class="card setup"><p>Open the tournament on flowrestling.org, copy the page link, and paste it here.</p>
+  if (has || !$('#evIn')) $('#setup').innerHTML = has ? '' : `<div class="card setup"><p>Open the tournament on flowrestling.org, copy the page link, and paste it here.</p>
     <form id="evForm"><input id="evIn" placeholder="https://www.flowrestling.org/events/…" aria-label="Flo event link" autocomplete="off"><button class="btn pri" type="submit">Watch</button></form>
     ${changing ? '<p style="margin:10px 0 0"><button class="link" type="button" data-act="cancelChange">Cancel</button></p>' : ''}<p id="evErr" style="margin:8px 0 0;color:var(--redInk)"></p></div>`;
   $('#mine').hidden = $('#roundsSec').hidden = $('#matsSec').hidden = !has;
@@ -351,6 +353,8 @@ function render(){
   renderWrestlers(); renderRounds(); renderMats();
 }
 function renderWrestlers(){
+  const open = $('#ws form.edit');
+  if (editing && open && open.dataset.edit === editing) return;
   $('#ws').innerHTML = ev.wrestlers.map(w => {
     if (editing === w.id){
       const opts = ev.groups.slice().sort((a, b) => a.lo - b.lo).map(g => `<option value="${esc(g.id)}"${w.gid === g.id ? ' selected' : ''}>${esc(gLabel(g, true))} · thru #${g.hi}</option>`).join('');
